@@ -50,7 +50,6 @@ const termExplanation: CaseTermExplanation = {
   citations: [paragraph.citations[0]],
 };
 beforeEach(() => {
-  sessionStorage.clear();
   vi.resetAllMocks();
   vi.mocked(explainCase).mockImplementation(async (_courtCase, _input, onParagraph) => {
     onParagraph(paragraph);
@@ -100,7 +99,7 @@ describe("case reader", () => {
       termParagraph.text,
     );
   });
-  it("opens by hover and click, closes with Escape, and reuses the session result", async () => {
+  it("reuses a contextual term explanation until the reader is closed", async () => {
     vi.mocked(explainCase).mockImplementation(async (_courtCase, _input, onParagraph) => {
       onParagraph(termParagraph);
       return [termParagraph];
@@ -120,7 +119,7 @@ describe("case reader", () => {
     render(<CaseReadingExperience courtCase={courtCase} topics="殺人" />);
     fireEvent.focus(await screen.findByRole("button", { name: "未決勾留" }));
     expect(await screen.findByText(termExplanation.generalMeaning)).toBeTruthy();
-    expect(explainCaseTerm).toHaveBeenCalledTimes(1);
+    expect(explainCaseTerm).toHaveBeenCalledTimes(2);
   });
   it("retries a failed term explanation", async () => {
     vi.mocked(explainCase).mockImplementationOnce(async (_courtCase, _input, onParagraph) => {
@@ -143,7 +142,7 @@ describe("case reader", () => {
         onParagraph(paragraph);
         return [paragraph];
       });
-    render(<CaseReadingExperience courtCase={courtCase} topics="" />);
+    const page = render(<CaseReadingExperience courtCase={courtCase} topics="" />);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "争点は？" } });
     fireEvent.click(screen.getByRole("button", { name: "質問を送信" }));
     fireEvent.click(await screen.findByRole("button", { name: "もう一度試す" }));
@@ -151,11 +150,13 @@ describe("case reader", () => {
     expect(vi.mocked(chatAboutCase).mock.calls[1][1].messages).toEqual([
       { role: "user", content: "争点は？" },
     ]);
-    await waitFor(() =>
-      expect(sessionStorage.getItem(`recourt:case:${courtCase.documentId}`)).toContain(
-        paragraph.text,
-      ),
-    );
+    await screen.findByText("争点は？");
+    await waitFor(() => expect(screen.getAllByText(paragraph.text)).toHaveLength(2));
+
+    page.unmount();
+    render(<CaseReadingExperience courtCase={courtCase} topics="" />);
+    await screen.findByText(paragraph.text);
+    expect(screen.queryByText("争点は？")).toBeNull();
   });
   it("aborts old explanations on section change and unmount", async () => {
     const signals: AbortSignal[] = [];

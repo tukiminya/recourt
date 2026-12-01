@@ -51,7 +51,7 @@ function ReviewHero() {
             {[
               ["01", "裁判官を知る", "関与した裁判から、その人の判断をたどる。"],
               ["02", "意見と原文を読む", "裁判の結論と、一人ひとりの理由を分けて読む。"],
-              ["03", "自分の考えを持つ", "考えたことをメモする。重視した論点は任意で共有。"],
+              ["03", "自分の考えを持つ", "重視した論点を選び、匿名で共有する。"],
             ].map(([number, title, description]) => (
               <li key={number} className="flex gap-4">
                 <span className="pt-1 font-mono text-xs text-[#508197]">{number}</span>
@@ -150,7 +150,7 @@ function ReadingPrinciples() {
           ],
           [
             "考えの途中も、大切に。",
-            "読むだけでも、迷っていても構いません。メモは自分の端末に。論点の共有は選んだときだけ。",
+            "読むだけでも、迷っていても構いません。回答の送信は任意です。",
           ],
         ].map(([title, description]) => (
           <div key={title}>

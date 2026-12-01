@@ -6,15 +6,11 @@ import { z } from "zod";
 
 const client = hc<AppType>(caseApiBaseUrl, { init: { credentials: "omit" } });
 
-async function ensureSuccess(response: Pick<Response, "ok" | "json">) {
+async function ensureSuccess(response: Pick<Response, "ok" | "json">, fallbackMessage: string) {
   if (response.ok) return;
   const body: unknown = await response.json().catch(() => null);
   const parsed = z.object({ error: z.object({ message: z.string() }) }).safeParse(body);
-  throw new Error(
-    parsed.success
-      ? parsed.data.error.message
-      : "共有データを取得できませんでした。もう一度お試しください。",
-  );
+  throw new Error(parsed.success ? parsed.data.error.message : fallbackMessage);
 }
 
 export async function fetchReviewReasons(
@@ -27,7 +23,7 @@ export async function fetchReviewReasons(
     { param: { judgeId }, query: { caseId, version } },
     { init: { signal } },
   );
-  await ensureSuccess(response);
+  await ensureSuccess(response, "集計を取得できませんでした。もう一度お試しください。");
   return reviewReasonSummary.parse(await response.json());
 }
 
@@ -36,5 +32,5 @@ export async function shareReviewReasons(judgeId: string, input: ReviewReflectio
     param: { judgeId },
     json: input,
   });
-  await ensureSuccess(response);
+  await ensureSuccess(response, "送信できませんでした。同じ内容でもう一度お試しください。");
 }

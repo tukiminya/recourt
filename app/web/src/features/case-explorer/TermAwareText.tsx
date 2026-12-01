@@ -1,34 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  caseTermExplanation,
-  type CaseTermExplanation,
-  type ReadingCase,
-  type ReadingParagraph,
-} from "@recourt/types";
+import type { CaseTermExplanation, ReadingCase, ReadingParagraph } from "@recourt/types";
 import { caseApiBaseUrl, explainCaseTerm } from "./api-client";
 
 type Citation = ReadingParagraph["citations"][number];
-
-function cachedExplanation(key: string): CaseTermExplanation | null {
-  try {
-    const value = sessionStorage.getItem(key);
-    if (!value) return null;
-    const parsed = caseTermExplanation.safeParse(JSON.parse(value));
-    if (parsed.success) return parsed.data;
-    sessionStorage.removeItem(key);
-  } catch {
-    // A blocked browser store must not prevent reading.
-  }
-  return null;
-}
-
-function saveExplanation(key: string, value: CaseTermExplanation) {
-  try {
-    sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Keep the result in memory when session storage is unavailable.
-  }
-}
 
 function TermMention({
   term,
@@ -50,18 +24,9 @@ function TermMention({
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const key = `recourt:term:${courtCase.documentId}:${encodeURIComponent(term)}:${citations
-    .map((citation) => citation.passageId)
-    .sort()
-    .join(",")}`;
 
   useEffect(() => {
     if (!open || explanation) return;
-    const cached = cachedExplanation(key);
-    if (cached) {
-      setExplanation(cached);
-      return;
-    }
     const controller = new AbortController();
     setLoading(true);
     setError(false);
@@ -76,7 +41,6 @@ function TermMention({
     )
       .then((result) => {
         if (controller.signal.aborted) return;
-        saveExplanation(key, result);
         setExplanation(result);
       })
       .catch(() => {
@@ -86,7 +50,7 @@ function TermMention({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [citations, courtCase, explanation, key, open, retry, term]);
+  }, [citations, courtCase, explanation, open, retry, term]);
 
   function openAfterHover() {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);

@@ -33,7 +33,7 @@ export default function JudgeReadingExperience({
           <div className="min-w-0 space-y-6">
             <CaseDossier key={courtCase.id} catalog={catalog} judge={judge} courtCase={courtCase} />
             <ReflectionWorkspace
-              key={`${judge.id}:${courtCase.id}`}
+              key={`${catalog.version}:${judge.id}:${courtCase.id}`}
               catalog={catalog}
               judge={judge}
               courtCase={courtCase}

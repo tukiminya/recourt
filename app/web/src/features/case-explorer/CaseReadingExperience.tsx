@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { LucideArrowLeft, LucideFileText, LucideMessageCircle, LucideSend } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { readingParagraph, type ReadingCase, type ReadingParagraph } from "@recourt/types";
-import { z } from "zod";
+import type { ReadingCase, ReadingParagraph } from "@recourt/types";
 import Label from "../../components/Label";
 import CaseLegalDiagrams from "./CaseLegalDiagrams";
 import { caseApiBaseUrl, chatAboutCase, explainCase } from "./api-client";
@@ -16,19 +15,9 @@ const sections: { key: Section; label: string; title: string }[] = [
   { key: "issue", label: "争点", title: "何が争われた？" },
   { key: "reason", label: "判断理由", title: "なぜそう判断した？" },
 ];
-const historySchema = z
-  .array(
-    z.discriminatedUnion("role", [
-      z.object({ role: z.literal("user"), content: z.string().max(2_000) }),
-      z.object({
-        role: z.literal("assistant"),
-        content: z.string().max(4_000),
-        paragraphs: readingParagraph.array(),
-      }),
-    ]),
-  )
-  .max(20);
-type Message = z.infer<typeof historySchema>[number];
+type Message =
+  | { role: "user"; content: string }
+  | { role: "assistant"; content: string; paragraphs: ReadingParagraph[] };
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "生成に失敗しました。もう一度お試しください。";
 
@@ -312,7 +301,6 @@ function CaseConversation({
   onAskAboutTerm: (term: string, context: string) => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loaded, setLoaded] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<{
     question: string;
@@ -323,32 +311,6 @@ function CaseConversation({
   const conversationScroll = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const followLatest = useRef(true);
-  const key = `recourt:case:${courtCase.documentId}`;
-  useEffect(() => {
-    try {
-      const result = historySchema.safeParse(JSON.parse(sessionStorage.getItem(key) ?? "[]"));
-      if (
-        result.success &&
-        result.data.every(
-          (message, index) => message.role === (index % 2 === 0 ? "user" : "assistant"),
-        ) &&
-        result.data.length % 2 === 0
-      )
-        setMessages(result.data);
-    } catch {
-      /* A blocked browser store does not prevent reading. */
-    }
-    setLoaded(true);
-  }, [key]);
-  useEffect(() => {
-    if (loaded) {
-      try {
-        sessionStorage.setItem(key, JSON.stringify(messages));
-      } catch {
-        /* Keep the conversation in memory. */
-      }
-    }
-  }, [key, loaded, messages]);
   useEffect(() => {
     const element = conversationScroll.current;
     if (element && followLatest.current) element.scrollTop = element.scrollHeight;
@@ -360,7 +322,7 @@ function CaseConversation({
   }, [questionDraft]);
   async function ask(question: string) {
     const trimmed = question.trim();
-    if (!trimmed || abortRef.current || !loaded) return;
+    if (!trimmed || abortRef.current) return;
     const controller = new AbortController();
     followLatest.current = true;
     abortRef.current = controller;
@@ -505,7 +467,7 @@ function CaseConversation({
             <button
               key={question}
               type="button"
-              disabled={!!pending || !loaded}
+              disabled={!!pending}
               onClick={() => void ask(question)}
               className="rounded-full border border-[#d7e1f6] px-3 py-1.5 text-xs text-recourt-brandblue hover:bg-[#edf2ff] disabled:opacity-40"
             >
@@ -530,7 +492,7 @@ function CaseConversation({
           />
           <button
             type="submit"
-            disabled={!input.trim() || !!pending || !loaded}
+            disabled={!input.trim() || !!pending}
             aria-label="質問を送信"
             className="flex h-12 w-12 items-center justify-center rounded-xl bg-recourt-brandblue text-white disabled:opacity-40"
           >
@@ -538,7 +500,7 @@ function CaseConversation({
           </button>
         </form>
         <p className="mt-3 text-xs leading-relaxed text-[#7a87a1]">
-          会話はこのブラウザのタブ内に保存されます。説明は、この画面を開いた時の判決本文を参照します。
+          会話はこの画面を開いている間だけ表示されます。説明は、選んだ判決の本文を参照します。
         </p>
       </div>
     </aside>

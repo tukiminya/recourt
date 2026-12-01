@@ -5,7 +5,6 @@ import { useState, type FormEvent } from "react";
 
 import CaseExplorer from "../features/case-explorer/CaseExplorer";
 import JudgeExplorer from "../features/judicial-review/JudgeExplorer";
-import ReflectionPlot from "../features/judicial-review/ReflectionPlot";
 import GuidedReadingExperience from "../features/guided-reading/GuidedReadingExperience";
 import {
   deleteReadingSource,
@@ -14,15 +13,11 @@ import {
 } from "../features/guided-reading/api-client";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { topics: string; view?: "cases" | "reflection" } => ({
+  validateSearch: (search: Record<string, unknown>): { topics: string; view?: "cases" } => ({
     topics: typeof search.topics === "string" ? search.topics.slice(0, 600) : "",
-    ...(search.view === "reflection"
-      ? { view: "reflection" }
-      : search.view === "cases" || (typeof search.topics === "string" && search.topics.length > 0)
-        ? { view: "cases" }
-        : {}),
+    ...(search.view === "cases" || (typeof search.topics === "string" && search.topics.length > 0)
+      ? { view: "cases" }
+      : {}),
   }),
   component: HomePage,
 });
@@ -72,16 +67,6 @@ function HomePage() {
             onClearError={() => importMutation.reset()}
           />
         </>
-      ) : view === "reflection" ? (
-        <section className="bg-[#f7f9fb] px-5 py-10 md:py-16">
-          <div className="mx-auto max-w-3xl rounded-xl border border-[#dce4ee] bg-white p-6 sm:p-9">
-            <h1 className="text-2xl font-semibold text-recourt-brandblue">自分が重視した論点</h1>
-            <p className="mt-3 text-sm leading-relaxed text-[#536183]">
-              掲載された裁判で、あなたが選んだ論点を振り返れます。集計にはこの端末に残っている回答を使います。
-            </p>
-            <ReflectionPlot />
-          </div>
-        </section>
       ) : (
         <JudgeExplorer />
       )}
@@ -89,7 +74,7 @@ function HomePage() {
   );
 }
 
-function HomeNavigation({ topics, view }: { topics: string; view?: "cases" | "reflection" }) {
+function HomeNavigation({ topics, view }: { topics: string; view?: "cases" }) {
   return (
     <nav aria-label="再考裁のメニュー" className="border-b border-[#e4eaf1] px-5">
       <div className="mx-auto flex max-w-[1160px] flex-wrap gap-x-5 text-xs sm:gap-x-7 sm:text-sm">
@@ -108,14 +93,6 @@ function HomeNavigation({ topics, view }: { topics: string; view?: "cases" | "re
           className={`border-b-2 py-4 ${view === "cases" ? "border-recourt-brandblue font-semibold text-recourt-brandblue" : "border-transparent text-[#657391]"}`}
         >
           判例から読む
-        </Link>
-        <Link
-          to="/"
-          search={{ topics: "", view: "reflection" }}
-          aria-current={view === "reflection" ? "page" : undefined}
-          className={`border-b-2 py-4 ${view === "reflection" ? "border-recourt-brandblue font-semibold text-recourt-brandblue" : "border-transparent text-[#657391]"}`}
-        >
-          自分の回答
         </Link>
       </div>
     </nav>
