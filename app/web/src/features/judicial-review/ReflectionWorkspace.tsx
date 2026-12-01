@@ -1,5 +1,6 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   reviewReasons,
   type ReviewCase,
@@ -9,6 +10,8 @@ import {
   type ReviewReasonSummary,
 } from "@recourt/types";
 import { fetchReviewReasons } from "./api-client";
+import ReflectionPlot from "./ReflectionPlot";
+import { reflectionKey } from "./reflection-storage";
 import { useReflectionDraft, useReasonSharing } from "./use-reflection-draft";
 
 type ReadingContext = { catalog: ReviewCatalog; judge: ReviewJudge; courtCase: ReviewCase };
@@ -43,14 +46,33 @@ export default function ReflectionWorkspace({
 }
 
 function ReflectionForm({ catalog, judge, courtCase }: ReadingContext) {
-  const draft = useReflectionDraft(
-    `recourt:reflection:${catalog.version}:${judge.id}:${courtCase.id}`,
-  );
+  const key = reflectionKey(catalog.version, judge.id, courtCase.id);
+  const draft = useReflectionDraft(key);
   const sharing = useReasonSharing({ catalog, judge, courtCase, draft });
   return (
     <div className="mt-7">
       <PrivateMemoEditor draft={draft} />
-      <ReasonSharingForm loaded={draft.loaded} submission={draft.submission} sharing={sharing} />
+      <ReasonSharingForm draft={draft} sharing={sharing} />
+      <section
+        aria-labelledby="reflection-plot-heading"
+        className="mt-6 rounded-xl border border-[#dce4ee] bg-[#f6f8fb] p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="reflection-plot-heading" className="text-sm font-semibold text-[#24364e]">
+            自分が重視した論点
+          </h3>
+          <Link
+            to="/"
+            search={{ topics: "", view: "reflection" }}
+            className="text-xs text-[#24647b] underline"
+          >
+            保存した回答を見る
+          </Link>
+        </div>
+        {draft.loaded && (
+          <ReflectionPlot current={{ key, caseId: courtCase.id, reasons: draft.reasons }} />
+        )}
+      </section>
     </div>
   );
 }
@@ -114,20 +136,24 @@ function PrivateMemoEditor({ draft }: { draft: ReturnType<typeof useReflectionDr
 }
 
 function ReasonSharingForm({
-  loaded,
-  submission,
+  draft,
   sharing,
 }: {
-  loaded: boolean;
-  submission: ReturnType<typeof useReflectionDraft>["submission"];
+  draft: ReturnType<typeof useReflectionDraft>;
   sharing: ReturnType<typeof useReasonSharing>;
 }) {
-  const { reasons, setReasons, saving, error, share } = sharing;
+  const { loaded, reasons, hasSavedReasons, submission } = draft;
+  const { saving, error, share } = sharing;
+  const [saveStatus, setSaveStatus] = useState("");
   return (
-    <form onSubmit={(event) => void share(event)} className="mt-7">
+    <form
+      onSubmit={(event) => void share(event)}
+      onChange={() => setSaveStatus("")}
+      className="mt-7"
+    >
       <ReasonPicker
         reasons={reasons}
-        setReasons={setReasons}
+        setReasons={draft.setReasons}
         disabled={!loaded || saving || submission !== null}
       />
       {submission?.sent ? (
@@ -135,18 +161,42 @@ function ReasonSharingForm({
           選んだ論点を共有しました。メモ本文は送信していません。
         </p>
       ) : (
-        <button
-          type="submit"
-          disabled={!loaded || saving || reasons.length === 0}
-          className="mt-5 rounded-lg bg-recourt-brandblue px-5 py-3 text-xs font-medium text-white disabled:opacity-40"
-        >
-          {saving
-            ? "送信しています…"
-            : submission
-              ? "同じ論点をもう一度送信"
-              : "選んだ論点だけを共有"}
-        </button>
+        <div className="mt-5 flex flex-wrap gap-3">
+          {!submission && (
+            <button
+              type="button"
+              disabled={!loaded || (reasons.length === 0 && !hasSavedReasons)}
+              onClick={() => {
+                const saved = draft.saveReasons();
+                setSaveStatus(
+                  saved
+                    ? reasons.length
+                      ? "この端末に回答を保存しました。"
+                      : "この端末から回答を削除しました。"
+                    : "この端末に回答を保存できませんでした。",
+                );
+              }}
+              className="rounded-lg border border-[#b9c9d6] bg-white px-5 py-3 text-xs font-medium text-recourt-brandblue disabled:opacity-40"
+            >
+              回答をこの端末に保存
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={!loaded || saving || reasons.length === 0}
+            className="rounded-lg bg-recourt-brandblue px-5 py-3 text-xs font-medium text-white disabled:opacity-40"
+          >
+            {saving
+              ? "送信しています…"
+              : submission
+                ? "同じ論点をもう一度送信"
+                : "選んだ論点だけを共有"}
+          </button>
+        </div>
       )}
+      <p role="status" hidden={!!submission} className="mt-3 text-xs text-[#526976]">
+        {saveStatus}
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-sm leading-[1.8] text-[#a13c34]">
           {error}
@@ -167,11 +217,9 @@ function ReasonPicker({
 }) {
   return (
     <fieldset disabled={disabled}>
-      <legend className="text-sm font-semibold text-[#24364e]">
-        重視した論点を、任意で共有する
-      </legend>
+      <legend className="text-sm font-semibold text-[#24364e]">重視した論点を選ぶ</legend>
       <p className="mt-2 text-xs leading-[1.9] text-[#657391]">
-        この裁判官の、この裁判について重視した点を3つまで選べます。「まだ考えたい」もひとつの選択です。選んだ論点だけを匿名で送り、集計に加えます。
+        この裁判で重視した点を3つまで選べます。選択はグラフに反映され、この端末に保存できます。共有すると、選んだ論点が匿名で読者の集計に加わります。
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {reviewReasons.map((reason) => (

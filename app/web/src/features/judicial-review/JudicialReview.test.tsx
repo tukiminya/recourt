@@ -6,8 +6,10 @@ import { reviewCatalog } from "@recourt/api/review-catalog";
 import { reviewReasons } from "@recourt/types";
 import JudgeExplorer from "./JudgeExplorer";
 import { CaseDossier } from "./JudgeReadingExperience";
+import ReflectionPlot from "./ReflectionPlot";
 import ReflectionWorkspace from "./ReflectionWorkspace";
 import { fetchReviewReasons, shareReviewReasons } from "./api-client";
+import { reflectionKey } from "./reflection-storage";
 
 vi.mock("./api-client", () => ({ fetchReviewReasons: vi.fn(), shareReviewReasons: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
@@ -135,6 +137,68 @@ describe("optional reflections", () => {
     mountNotes();
     await screen.findByText("選んだ論点を共有しました。メモ本文は送信していません。");
     expect(shareReviewReasons).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("personal reflection plot", () => {
+  it("previews, saves and clears private answers independently of the memo and sharing", async () => {
+    const view = mountNotes();
+    const rights = await screen.findByRole("checkbox", { name: "権利や自由の保障" });
+    fireEvent.change(screen.getByRole("textbox", { name: "自分だけのメモ" }), {
+      target: { value: "未保存のメモ" },
+    });
+    fireEvent.click(rights);
+    expect(await screen.findByText(/回答した裁判 1件/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "回答をこの端末に保存" }));
+    expect(screen.getByText("この端末に回答を保存しました。")).toBeTruthy();
+    expect(shareReviewReasons).not.toHaveBeenCalled();
+    view.unmount();
+
+    const restored = mountNotes();
+    const restoredRights = (await screen.findByRole("checkbox", {
+      name: "権利や自由の保障",
+    })) as HTMLInputElement;
+    const memo = screen.getByRole("textbox", { name: "自分だけのメモ" }) as HTMLTextAreaElement;
+    expect(restoredRights.checked).toBe(true);
+    expect(memo.value).toBe("");
+    fireEvent.click(restoredRights);
+    fireEvent.click(screen.getByRole("button", { name: "回答をこの端末に保存" }));
+    restored.unmount();
+
+    render(<ReflectionPlot />);
+    expect(await screen.findByText(/論点をこの端末に保存すると/)).toBeTruthy();
+    expect(screen.queryByRole("figure")).toBeNull();
+    expect(shareReviewReasons).not.toHaveBeenCalled();
+  });
+
+  it("counts each reason once per case and includes answers saved before the plot was added", async () => {
+    const anotherJudge = courtCase.opinions.find(({ judgeId }) => judgeId !== judge.id)!;
+    const anotherCase = reviewCatalog.cases.find(({ id }) => id !== courtCase.id)!;
+    const key = (judgeId: string, caseId: string) =>
+      reflectionKey(reviewCatalog.version, judgeId, caseId);
+    localStorage.setItem(
+      key(judge.id, courtCase.id),
+      JSON.stringify({
+        memo: "",
+        submission: { requestId: crypto.randomUUID(), reasons: ["rights"], sent: true },
+      }),
+    );
+    localStorage.setItem(
+      key(anotherJudge.judgeId, courtCase.id),
+      JSON.stringify({ memo: "", submission: null, reasons: ["rights", "impact"] }),
+    );
+    localStorage.setItem(
+      key(anotherCase.opinions[0].judgeId, anotherCase.id),
+      JSON.stringify({ memo: "", submission: null, reasons: ["impact"] }),
+    );
+
+    render(<ReflectionPlot />);
+    const plot = await screen.findByRole("figure");
+    expect(within(plot).getByText(/回答した裁判 2件/)).toBeTruthy();
+    const rights = within(plot).getByText("権利や自由の保障").closest("li")!;
+    const impact = within(plot).getByText("暮らしへの影響").closest("li")!;
+    expect(within(rights).getByText("1件")).toBeTruthy();
+    expect(within(impact).getByText("2件")).toBeTruthy();
   });
 });
 

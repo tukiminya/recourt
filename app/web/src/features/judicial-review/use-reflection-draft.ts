@@ -1,38 +1,29 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
-import {
-  reviewReasonId,
-  type ReviewCatalog,
-  type ReviewCase,
-  type ReviewJudge,
-  type ReviewReflection,
-} from "@recourt/types";
+import type { ReviewCatalog, ReviewCase, ReviewJudge } from "@recourt/types";
 import { shareReviewReasons } from "./api-client";
-
-const draftSchema = z.object({
-  memo: z.string().max(4_000),
-  submission: z
-    .object({
-      requestId: z.uuid(),
-      reasons: z.array(reviewReasonId).min(1).max(3),
-      sent: z.boolean(),
-    })
-    .nullable(),
-});
+import {
+  readReflection,
+  saveReflection,
+  type ReasonSelection,
+  type ReflectionSubmission,
+} from "./reflection-storage";
 
 export function useReflectionDraft(key: string) {
   const [memo, setMemo] = useState("");
-  const [submission, setSubmission] = useState<z.infer<typeof draftSchema>["submission"]>(null);
+  const [reasons, setReasons] = useState<ReasonSelection>([]);
+  const [hasSavedReasons, setHasSavedReasons] = useState(false);
+  const [submission, setSubmission] = useState<ReflectionSubmission>(null);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState("");
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(key);
-      if (stored) {
-        const draft = draftSchema.parse(JSON.parse(stored));
+      const draft = readReflection(key);
+      if (draft) {
         setMemo(draft.memo);
         setSubmission(draft.submission);
+        setReasons(draft.reasons ?? []);
+        setHasSavedReasons(Boolean(draft.reasons?.length));
       }
     } catch {
       setStatus("保存済みのメモを読み込めませんでした。この画面では引き続き書けます。");
@@ -40,14 +31,27 @@ export function useReflectionDraft(key: string) {
     setLoaded(true);
   }, [key]);
   function persist(nextMemo: string, nextSubmission = submission) {
-    try {
-      localStorage.setItem(key, JSON.stringify({ memo: nextMemo, submission: nextSubmission }));
-      return true;
-    } catch {
-      return false;
-    }
+    return saveReflection(key, { memo: nextMemo, submission: nextSubmission });
   }
-  return { memo, setMemo, submission, setSubmission, loaded, status, setStatus, persist };
+  function saveReasons() {
+    const saved = saveReflection(key, { reasons });
+    if (saved) setHasSavedReasons(reasons.length > 0);
+    return saved;
+  }
+  return {
+    memo,
+    setMemo,
+    reasons: submission?.reasons ?? reasons,
+    setReasons,
+    hasSavedReasons,
+    saveReasons,
+    submission,
+    setSubmission,
+    loaded,
+    status,
+    setStatus,
+    persist,
+  };
 }
 
 export function useReasonSharing({
@@ -61,8 +65,7 @@ export function useReasonSharing({
   courtCase: ReviewCase;
   draft: ReturnType<typeof useReflectionDraft>;
 }) {
-  const [choices, setReasons] = useState<ReviewReflection["reasons"]>([]);
-  const reasons = draft.submission?.reasons ?? choices;
+  const { reasons } = draft;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
@@ -108,5 +111,5 @@ export function useReasonSharing({
       setSaving(false);
     }
   }
-  return { reasons, setReasons, saving, error, share };
+  return { saving, error, share };
 }
