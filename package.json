@@ -28,5 +28,5 @@
     "typescript": "^7.0.2",
     "wrangler": "catalog:"
   },
-  "packageManager": "pnpm@12.24.0"
+  "packageManager": "pnpm@12.25.1"
 }
