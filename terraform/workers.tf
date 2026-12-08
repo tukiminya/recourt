@@ -46,3 +46,11 @@ resource "cloudflare_worker" "recourt-renovate-scheduler" {
     }
   }
 }
+
+removed {
+  from = cloudflare_worker.recourt-renovate-scheduler
+
+  lifecycle {
+    destroy = false
+  }
+}
