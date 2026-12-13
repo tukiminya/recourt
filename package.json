@@ -1,0 +1,61 @@
+{
+  "name": "recourt",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:live": "RECOURT_MOCK=false vite",
+    "dev:mock": "RECOURT_MOCK=true vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "vite build && wrangler deploy",
+    "typecheck": "tsc -p tsconfig.client.json && tsc -p tsconfig.server.json && tsc -p tsconfig.node.json",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt --write .",
+    "fmt:check": "oxfmt --check .",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
+  },
+  "dependencies": {
+    "@ai-sdk/gateway": "^3.0.0",
+    "@effect/sql-d1": "^4.1.7",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-router": "^1.170.46",
+    "ai": "^6.0.0",
+    "effect": "^4.1.7",
+    "lucide-react": "^0.562.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "@effect/sql-sqlite-node": "^4.1.7",
+    "@effect/vitest": "^4.1.7",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query-devtools": "^5.108.4",
+    "@tanstack/react-router-devtools": "^1.167.4",
+    "@tanstack/router-plugin": "^1.170.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.1"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}
