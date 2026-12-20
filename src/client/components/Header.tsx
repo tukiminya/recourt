@@ -10,24 +10,16 @@ export default function Header() {
     <header className="sticky top-0 z-30 border-b border-[#e4eaf1] bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1160px] items-center justify-between gap-4 px-5">
         <div className="flex items-center gap-6">
-          <Link to="/" search={{ view: "judges", topics: "", q: "" }} className="flex items-center">
+          <Link to="/" className="flex items-center">
             <RecourtLogo variant="header" className="h-5 fill-recourt-brandblue" />
           </Link>
 
           <nav aria-label="入口ナビゲーション" className="hidden items-center gap-5 sm:flex">
             <Link
               to="/"
-              search={{ view: "judges", topics: "", q: "" }}
               className="text-xs font-medium text-[#4a597a] hover:text-recourt-brandblue"
             >
               裁判官から探す
-            </Link>
-            <Link
-              to="/"
-              search={{ view: "topics", topics: "", q: "" }}
-              className="text-xs font-medium text-[#4a597a] hover:text-recourt-brandblue"
-            >
-              判決トピックから探す
             </Link>
           </nav>
         </div>

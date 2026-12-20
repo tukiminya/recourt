@@ -106,7 +106,7 @@ export default function OpinionForm({
             <div>
               <p>匿名で意見を共有し、STEP 03 の意見プロットへ反映しました。</p>
               <p className="mt-1 text-xs font-normal text-emerald-800">
-                下のプロット上で自分の位置や他の読者の視点を確認し、気になる論点から再議論へ進めます。
+                下のプロット上で自分の位置や他の読者の視点・論点分布を確認できます。
               </p>
             </div>
           </div>

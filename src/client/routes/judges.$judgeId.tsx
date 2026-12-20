@@ -64,7 +64,6 @@ function JudgeDetailPage() {
         </h1>
         <Link
           to="/"
-          search={{ view: "judges", topics: "", q: "" }}
           className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-recourt-brandblue underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -81,7 +80,6 @@ function JudgeDetailPage() {
       <div className="mx-auto max-w-[1160px] space-y-6">
         <Link
           to="/"
-          search={{ view: "judges", topics: "", q: "" }}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4a597a] hover:text-recourt-brandblue"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

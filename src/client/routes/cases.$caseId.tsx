@@ -22,7 +22,7 @@ export const Route = createFileRoute("/cases/$caseId")({
 
 function CaseDetailPage() {
   const { caseId } = Route.useParams();
-  const { topics, judgeId } = Route.useSearch();
+  const { judgeId } = Route.useSearch();
   const query = useQuery(caseDetailQueryOptions(caseId));
 
   if (query.isPending) {
@@ -39,11 +39,10 @@ function CaseDetailPage() {
         <h1 className="text-xl font-bold text-[#18233d]">この判例の資料が見つかりませんでした。</h1>
         <Link
           to="/"
-          search={{ view: "topics", topics, q: "" }}
           className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-recourt-brandblue underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          判決トピック一覧へ戻る
+          裁判官から探すへ戻る
         </Link>
       </main>
     );
@@ -54,11 +53,10 @@ function CaseDetailPage() {
       <div className="mx-auto max-w-[1160px] space-y-6">
         <Link
           to="/"
-          search={{ view: "topics", topics, q: "" }}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4a597a] hover:text-recourt-brandblue"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          判決トピックから探すへ戻る
+          裁判官から探すへ戻る
         </Link>
 
         <CaseLoopWorkspace key={query.data.id} courtCase={query.data} focusJudgeId={judgeId} />

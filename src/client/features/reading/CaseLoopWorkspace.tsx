@@ -1,18 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Calendar, ExternalLink, FileText, NotebookPen } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import LawAwareText from "@/client/components/LawAwareText";
 import LoopStepper, { type LoopStepId } from "@/client/components/LoopStepper";
 import OpinionForm from "@/client/features/opinions/OpinionForm";
 import OpinionPlotView from "@/client/features/opinions/OpinionPlotView";
-import CaseChatPanel from "@/client/features/reading/CaseChatPanel";
-import CaseGuidePanel from "@/client/features/reading/CaseGuidePanel";
 import { useLocalMemo } from "@/client/lib/local-memo";
 import type { CaseDetail } from "@/shared/domain/case";
 import { OPINION_KIND_LABELS } from "@/shared/domain/judge";
-import type { LawMention } from "@/shared/domain/law";
-import { REASON_LABEL_MAP, type ReasonId } from "@/shared/domain/opinion";
-import type { ReadingDepth, ReadingSection, ReDiscussionContext } from "@/shared/domain/reading";
 
 const scrollToElement = (elementId: string) => {
   const el = document.getElementById(elementId);
@@ -27,12 +22,7 @@ export default function CaseLoopWorkspace({
   readonly focusJudgeId?: string | undefined;
 }) {
   const [activeStep, setActiveStep] = useState<LoopStepId>("understand");
-  const [section, setSection] = useState<ReadingSection>("overview");
-  const [depth, setDepth] = useState<ReadingDepth>("standard");
   const [myRequestIds, setMyRequestIds] = useState<Array<string>>([]);
-  const [reDiscussion, setReDiscussion] = useState<ReDiscussionContext | null>(null);
-  const [draftQuestion, setDraftQuestion] = useState<{ id: number; text: string } | null>(null);
-  const draftCounter = useRef(0);
 
   const memoStorageKey = focusJudgeId ? `${courtCase.id}:${focusJudgeId}` : courtCase.id;
   const { memo, updateMemo, savedAt } = useLocalMemo(memoStorageKey);
@@ -43,40 +33,13 @@ export default function CaseLoopWorkspace({
       understand: "step-understand",
       gather: "step-gather",
       plot: "step-plot",
-      rediscuss: "step-rediscuss",
     };
     scrollToElement(idMap[step]);
   };
 
-  const handleAskAboutLaw = (mention: LawMention) => {
-    setActiveStep("understand");
-    setDraftQuestion({
-      id: ++draftCounter.current,
-      text: `「${mention.label}」はこの裁判の判断や個別意見の中でどのように位置づけられていますか？`,
-    });
-    scrollToElement("case-chat-panel");
-  };
-
-  const handleStartReDiscussion = (context: ReDiscussionContext) => {
-    setReDiscussion(context);
-    setActiveStep("understand");
-    const reasons = context.reasonIds
-      .map((id) => REASON_LABEL_MAP[id as ReasonId] ?? id)
-      .join("・");
-    setDraftQuestion({
-      id: ++draftCounter.current,
-      text: `プロット上の「${context.clusterLabel}」（${reasons}）という視点を踏まえて、この判決の別の見方や対照的な個別意見と比較したいです。`,
-    });
-    scrollToElement("case-chat-panel");
-  };
-
   return (
     <div className="space-y-6">
-      <LoopStepper
-        activeStep={activeStep}
-        onSelectStep={handleSelectStep}
-        hasReDiscussion={reDiscussion !== null}
-      />
+      <LoopStepper activeStep={activeStep} onSelectStep={handleSelectStep} />
 
       {/* STEP 01: 理解する */}
       <section id="step-understand" aria-labelledby="step-understand-heading" className="space-y-5">
@@ -94,6 +57,10 @@ export default function CaseLoopWorkspace({
               <span>{courtCase.courtName}</span>
               <span>·</span>
               <span>{courtCase.caseNumber}</span>
+              <span>·</span>
+              <span className="rounded-full border border-[#dce4f2] bg-[#f8fafe] px-2 py-0.5 text-[11px] font-medium text-[#4a597a]">
+                資料版: {courtCase.edition}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -131,14 +98,12 @@ export default function CaseLoopWorkspace({
 
           <div className="mt-4 flex flex-wrap gap-1.5">
             {courtCase.topics.map((topic) => (
-              <Link
+              <span
                 key={topic.id}
-                to="/"
-                search={{ view: "topics", topics: topic.id, q: "" }}
-                className="rounded-full bg-[#f1f4fc] px-2.5 py-0.5 text-[11px] font-medium text-[#3b4b72] hover:bg-[#dfe7ff] hover:text-recourt-brandblue"
+                className="rounded-full bg-[#f1f4fc] px-2.5 py-0.5 text-[11px] font-medium text-[#3b4b72]"
               >
                 #{topic.label}
-              </Link>
+              </span>
             ))}
           </div>
 
@@ -148,7 +113,7 @@ export default function CaseLoopWorkspace({
               裁判所の結論（p.{courtCase.conclusionPageStart}-{courtCase.conclusionPageEnd}）
             </h3>
             <p className="mt-1.5 text-sm leading-[1.85] text-[#18233d]">
-              <LawAwareText text={courtCase.conclusion} onAskAboutLaw={handleAskAboutLaw} />
+              <LawAwareText text={courtCase.conclusion} />
             </p>
           </div>
 
@@ -190,7 +155,7 @@ export default function CaseLoopWorkspace({
                       </span>
                     </div>
                     <p className="mt-2 text-xs leading-[1.8] text-[#3a486b]">
-                      <LawAwareText text={opinion.summary} onAskAboutLaw={handleAskAboutLaw} />
+                      <LawAwareText text={opinion.summary} />
                     </p>
                     <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#6b7896]">
                       <span>
@@ -210,30 +175,6 @@ export default function CaseLoopWorkspace({
               })}
             </div>
           </div>
-        </div>
-
-        {/* AI ガイド読解 + AI 対話（再議論） */}
-        <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-          <CaseGuidePanel
-            courtCase={courtCase}
-            judgeId={focusJudgeId}
-            section={section}
-            depth={depth}
-            onSectionChange={setSection}
-            onDepthChange={setDepth}
-            onAskAboutLaw={handleAskAboutLaw}
-          />
-
-          <CaseChatPanel
-            courtCase={courtCase}
-            judgeId={focusJudgeId}
-            section={section}
-            depth={depth}
-            reDiscussion={reDiscussion}
-            draftQuestion={draftQuestion}
-            onClearReDiscussion={() => setReDiscussion(null)}
-            onAskAboutLaw={handleAskAboutLaw}
-          />
         </div>
 
         {/* 端末内メモ */}
@@ -274,13 +215,12 @@ export default function CaseLoopWorkspace({
         }}
       />
 
-      {/* STEP 03 & 04: プロットする & 再議論する */}
+      {/* STEP 03: プロット・分布 */}
       <OpinionPlotView
         caseId={courtCase.id}
         judgeId={focusJudgeId}
         edition={courtCase.edition}
         myRequestIds={myRequestIds}
-        onStartReDiscussion={handleStartReDiscussion}
       />
     </div>
   );

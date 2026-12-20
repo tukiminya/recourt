@@ -25,7 +25,7 @@ export default function OpinionPlotView({
   readonly judgeId?: string | undefined;
   readonly edition: string;
   readonly myRequestIds: ReadonlyArray<string>;
-  readonly onStartReDiscussion: (context: ReDiscussionContext) => void;
+  readonly onStartReDiscussion?: ((context: ReDiscussionContext) => void) | undefined;
 }) {
   const [scope, setScope] = useState<"scoped" | "all">(judgeId ? "scoped" : "all");
   const activeJudgeId = scope === "scoped" ? judgeId : undefined;
@@ -38,7 +38,7 @@ export default function OpinionPlotView({
     points.find((item) => item.requestId === selectedPointId) ?? points[0] ?? null;
 
   const triggerReDiscussion = (point: OpinionPoint) => {
-    onStartReDiscussion({
+    onStartReDiscussion?.({
       clusterLabel: point.clusterLabel,
       reasonIds: point.reasons,
       memo: point.memo,
@@ -57,15 +57,16 @@ export default function OpinionPlotView({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-[#eef2ff] px-2 py-0.5 text-xs font-bold text-recourt-brandblue">
-              STEP 03 · 04
+              {onStartReDiscussion ? "STEP 03 · 04" : "STEP 03"}
             </span>
             <h2 id="opinion-plot-heading" className="text-lg font-bold text-[#18233d]">
-              プロットする ＆ 再議論する
+              {onStartReDiscussion ? "プロットする ＆ 再議論する" : "プロット・分布を見る"}
             </h2>
           </div>
           <p className="mt-1.5 text-xs leading-[1.8] text-[#5c6a88]">
-            スコア化ではなく、意見の広がりと論点の分布として可視化しています。
-            気になる点を選び、その視点を起点に STEP 01 の AI 対話・再検討へ循環できます。
+            {onStartReDiscussion
+              ? "スコア化ではなく、意見の広がりと論点の分布として可視化しています。気になる点を選び、その視点を起点に STEP 01 の AI 対話・再検討へ循環できます。"
+              : "スコア化ではなく、意見の広がりと論点の分布として可視化しています。気になる点を選んで他の読者の視点を確認できます。"}
           </p>
         </div>
 
@@ -268,7 +269,7 @@ export default function OpinionPlotView({
             >
               <div className="flex items-center gap-1.5 text-xs font-bold text-recourt-brandblue">
                 <MessageSquareQuote className="h-4 w-4" aria-hidden="true" />
-                STEP 04 · 選んだ意見から再議論する
+                {onStartReDiscussion ? "STEP 04 · 選んだ意見から再議論する" : "選んだ視点の詳細"}
               </div>
 
               {selectedPoint ? (
@@ -305,19 +306,22 @@ export default function OpinionPlotView({
                     </p>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => triggerReDiscussion(selectedPoint)}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-recourt-brandblue px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#16249a]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    この視点を起点に AI と再議論する（STEP 01 へ戻る）
-                  </button>
+                  {onStartReDiscussion ? (
+                    <button
+                      type="button"
+                      onClick={() => triggerReDiscussion(selectedPoint)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-recourt-brandblue px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#16249a]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      この視点を起点に AI と再議論する（STEP 01 へ戻る）
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <p className="mt-2.5 text-xs leading-relaxed text-[#5c6a88]">
-                  意見がプロットされると、ここから他者や自分の視点を選び、対照的な論点や条文を踏まえて
-                  AI と再議論できます。
+                  {onStartReDiscussion
+                    ? "意見がプロットされると、ここから他者や自分の視点を選び、対照的な論点や条文を踏まえて AI と再議論できます。"
+                    : "意見がプロットされると、ここから他者や自分の視点を選んで論点と視点メモを確認できます。"}
                 </p>
               )}
             </div>
