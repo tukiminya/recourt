@@ -11,10 +11,14 @@ import { type CloudflareRateLimitBinding, RateLimiter } from "@/server/services/
 type WorkerEnv = Cloudflare.Env & {
   readonly AI_GATEWAY_API_KEY?: string;
   readonly RECOURT_MOCK?: string;
+  readonly RECOURT_METRICS_ENABLED?: string;
   readonly APP_ENV?: string;
   readonly OPINION_LIMIT?: CloudflareRateLimitBinding;
+  readonly METRICS_LIMIT?: CloudflareRateLimitBinding;
   readonly OPINION_RATE_LIMIT_MAX?: string;
   readonly OPINION_RATE_LIMIT_WINDOW_SEC?: string;
+  readonly METRICS_RATE_LIMIT_MAX?: string;
+  readonly METRICS_RATE_LIMIT_WINDOW_SEC?: string;
 };
 
 const SyncSchedulerLive = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));

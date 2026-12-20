@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Filter, Scale } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import CaseLoopWorkspace from "@/client/features/reading/CaseLoopWorkspace";
+import { trackLandingOnce } from "@/client/lib/metrics";
 import { caseDetailQueryOptions, judgeDetailQueryOptions } from "@/client/lib/queries";
 import { OPINION_KIND_LABELS, type OpinionKind } from "@/shared/domain/judge";
 
@@ -26,6 +27,10 @@ function JudgeDetailPage() {
   const navigate = Route.useNavigate();
 
   const [opinionFilter, setOpinionFilter] = useState<OpinionKind | "">("");
+
+  useEffect(() => {
+    trackLandingOnce({ judgeId, ...(caseId ? { caseId } : {}) });
+  }, [judgeId, caseId]);
 
   const judgeQuery = useQuery(judgeDetailQueryOptions(judgeId));
 

@@ -15,6 +15,7 @@ const TestConfigLive = Layer.succeed(RuntimeConfig, {
   mode: "mock",
   model: AI_MODEL_ID,
   aiGatewayApiKey: undefined,
+  metricsEnabled: false,
 });
 
 const TestReposLive = RepositoriesLive.pipe(Layer.provide(TestSqlLive));
@@ -42,6 +43,7 @@ const makeOpinionWebHandler = (opinionSubmitMax: number) => {
     mode: "mock",
     model: AI_MODEL_ID,
     aiGatewayApiKey: undefined,
+    metricsEnabled: false,
   });
   const reposLayer = RepositoriesLive.pipe(Layer.provide(TestSqlLive));
   const aiAndLawLayer = makeAiAndLawLayer("mock").pipe(
@@ -444,6 +446,7 @@ describe("Opinions HTTP headers, edition check, rate limit, and live AI fallback
         mode: "live",
         model: AI_MODEL_ID,
         aiGatewayApiKey: undefined,
+        metricsEnabled: true,
       });
       const reposLayer = RepositoriesLive.pipe(Layer.provide(TestSqlLive));
       const aiLayer = makeAiAndLawLayer("live").pipe(

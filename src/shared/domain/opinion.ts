@@ -56,6 +56,7 @@ export const CreateOpinionPayload = Schema.Struct({
   edition: Schema.String,
   reasons: Schema.Array(ReasonId),
   memo: Schema.NullOr(Schema.String),
+  sourceTag: Schema.optional(Schema.String),
 });
 export type CreateOpinionPayload = typeof CreateOpinionPayload.Type;
 

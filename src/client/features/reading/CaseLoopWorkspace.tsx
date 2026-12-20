@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Calendar, ExternalLink, FileText, NotebookPen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import LawAwareText from "@/client/components/LawAwareText";
 import LoopStepper, { type LoopStepId } from "@/client/components/LoopStepper";
 import OpinionForm from "@/client/features/opinions/OpinionForm";
 import OpinionPlotView from "@/client/features/opinions/OpinionPlotView";
 import { useLocalMemo } from "@/client/lib/local-memo";
+import { trackCaseView } from "@/client/lib/metrics";
 import { useMyOpinionIds } from "@/client/lib/my-opinions";
 import type { CaseDetail } from "@/shared/domain/case";
 import { OPINION_KIND_LABELS } from "@/shared/domain/judge";
@@ -24,6 +25,10 @@ export default function CaseLoopWorkspace({
 }) {
   const [activeStep, setActiveStep] = useState<LoopStepId>("understand");
   const { myRequestIds, addOpinionId } = useMyOpinionIds(courtCase.id, courtCase.edition);
+
+  useEffect(() => {
+    trackCaseView(courtCase.id, courtCase.edition, focusJudgeId);
+  }, [courtCase.id, courtCase.edition, focusJudgeId]);
 
   const memoStorageKey = focusJudgeId ? `${courtCase.id}:${focusJudgeId}` : courtCase.id;
   const { memo, updateMemo, savedAt } = useLocalMemo(memoStorageKey);

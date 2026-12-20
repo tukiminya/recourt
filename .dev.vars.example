@@ -7,3 +7,8 @@ RECOURT_MOCK=
 # Optional: in-memory fallback rate limit tuning for local dev without Cloudflare bindings
 # OPINION_RATE_LIMIT_MAX=30
 # OPINION_RATE_LIMIT_WINDOW_SEC=60
+# METRICS_RATE_LIMIT_MAX=120
+# METRICS_RATE_LIMIT_WINDOW_SEC=60
+
+# Optional: override funnel metrics collection ("true" / "false"; defaults to live mode only)
+# RECOURT_METRICS_ENABLED=false

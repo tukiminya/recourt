@@ -61,6 +61,7 @@ const toJudgeSummary = (row: typeof JudgeListRow.Type): JudgeSummary => ({
 export interface JudgeRepositoryService {
   readonly list: Effect.Effect<ReadonlyArray<JudgeSummary>, StorageError>;
   readonly getById: (judgeId: string) => Effect.Effect<JudgeDetail, NotFoundError | StorageError>;
+  readonly exists: (judgeId: string) => Effect.Effect<boolean, StorageError>;
 }
 
 export class JudgeRepository extends Context.Service<JudgeRepository, JudgeRepositoryService>()(
@@ -149,6 +150,16 @@ export class JudgeRepository extends Context.Service<JudgeRepository, JudgeRepos
         `,
       });
 
+      const findJudgeIdOnly = SqlSchema.findOneOption({
+        Request: Schema.String,
+        Result: Schema.Struct({ id: Schema.String }),
+        execute: (judgeId) => sql`
+          SELECT id
+          FROM judges
+          WHERE id = ${judgeId}
+        `,
+      });
+
       const list: JudgeRepositoryService["list"] = findAllJudges(undefined).pipe(
         Effect.map((rows) => rows.map(toJudgeSummary)),
         Effect.mapError(mapStorageError),
@@ -203,7 +214,10 @@ export class JudgeRepository extends Context.Service<JudgeRepository, JudgeRepos
         },
       );
 
-      return JudgeRepository.of({ list, getById });
+      const exists: JudgeRepositoryService["exists"] = (judgeId) =>
+        findJudgeIdOnly(judgeId).pipe(Effect.map(Option.isSome), Effect.mapError(mapStorageError));
+
+      return JudgeRepository.of({ list, getById, exists });
     }),
   );
 }

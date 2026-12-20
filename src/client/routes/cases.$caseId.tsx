@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { useEffect } from "react";
 import CaseLoopWorkspace from "@/client/features/reading/CaseLoopWorkspace";
+import { trackLandingOnce } from "@/client/lib/metrics";
 import { caseDetailQueryOptions } from "@/client/lib/queries";
 
 interface CasePageSearch {
@@ -23,6 +25,11 @@ export const Route = createFileRoute("/cases/$caseId")({
 function CaseDetailPage() {
   const { caseId } = Route.useParams();
   const { judgeId } = Route.useSearch();
+
+  useEffect(() => {
+    trackLandingOnce({ caseId, ...(judgeId ? { judgeId } : {}) });
+  }, [caseId, judgeId]);
+
   const query = useQuery(caseDetailQueryOptions(caseId));
 
   if (query.isPending) {

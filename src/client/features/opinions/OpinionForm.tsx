@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Send } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { runApi } from "@/client/lib/api-client";
+import { getActiveSourceTag, trackOpinionSectionView } from "@/client/lib/metrics";
 import {
   type CreateOpinionPayload,
   type OpinionPoint,
@@ -26,7 +27,26 @@ export default function OpinionForm({
   const [status, setStatus] = useState<"idle" | "submitting" | "sent" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const busyRef = useRef(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const element = sectionRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          trackOpinionSectionView(caseId, edition, judgeId);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [caseId, edition, judgeId]);
 
   const toggleReason = (id: ReasonId) => {
     setSelectedReasons((prev) => {
@@ -47,6 +67,7 @@ export default function OpinionForm({
       edition,
       reasons: selectedReasons,
       memo: memo.trim().length > 0 ? memo.trim() : null,
+      sourceTag: getActiveSourceTag(),
     };
 
     busyRef.current = true;
@@ -82,6 +103,7 @@ export default function OpinionForm({
 
   return (
     <section
+      ref={sectionRef}
       id="step-gather"
       aria-labelledby="opinion-form-heading"
       className="rounded-2xl border border-[#dce4f2] bg-white p-5 sm:p-7"

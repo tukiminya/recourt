@@ -1,11 +1,14 @@
 import { Effect } from "effect";
 import { HttpEffect, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
+import { RuntimeConfig } from "@/server/config/runtime-mode";
 import { CaseRepository } from "@/server/repositories/case-repo";
+import { formatJstDay, MetricsRepository } from "@/server/repositories/metrics-repo";
 import { OpinionRepository } from "@/server/repositories/opinion-repo";
 import { AiService } from "@/server/services/ai";
 import { extractClientRateLimitKey, RateLimiter } from "@/server/services/rate-limit";
 import { AppApi } from "@/shared/api";
+import { normalizeSourceTag } from "@/shared/domain/metrics";
 import { ConflictError, RateLimitError, ValidationError } from "@/shared/errors";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -16,8 +19,10 @@ const withNoStore = HttpEffect.appendPreResponseHandler((_req, res) =>
 
 export const OpinionsGroupLive = HttpApiBuilder.group(AppApi, "opinions", (handlers) =>
   Effect.gen(function* () {
+    const config = yield* RuntimeConfig;
     const opinionRepo = yield* OpinionRepository;
     const caseRepo = yield* CaseRepository;
+    const metricsRepo = yield* MetricsRepository;
     const aiService = yield* AiService;
     const rateLimiter = yield* RateLimiter;
 
@@ -103,7 +108,7 @@ export const OpinionsGroupLive = HttpApiBuilder.group(AppApi, "opinions", (handl
             memo: trimmedMemo && trimmedMemo.length > 0 ? trimmedMemo : null,
           });
 
-          return yield* opinionRepo.submit(
+          const result = yield* opinionRepo.submit(
             {
               ...payload,
               edition: normalizedEdition,
@@ -111,6 +116,25 @@ export const OpinionsGroupLive = HttpApiBuilder.group(AppApi, "opinions", (handl
             },
             coordinates,
           );
+
+          if (
+            result.status === "created" &&
+            config.metricsEnabled &&
+            request.headers["x-recourt-metrics-skip"] !== "1"
+          ) {
+            yield* metricsRepo
+              .increment({
+                day: formatJstDay(),
+                eventName: "opinion_submit",
+                caseId: payload.caseId,
+                judgeId: payload.judgeId ?? "",
+                edition: normalizedEdition,
+                sourceTag: normalizeSourceTag(payload.sourceTag),
+              })
+              .pipe(Effect.catch(() => Effect.void));
+          }
+
+          return result;
         }),
       );
   }),

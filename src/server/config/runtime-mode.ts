@@ -34,10 +34,25 @@ export const resolveRuntimeMode = (input: RuntimeModeInput): RuntimeMode => {
   return "live";
 };
 
+export const resolveMetricsEnabled = (input: {
+  readonly metricsEnabledFlag?: string | undefined;
+  readonly mode: RuntimeMode;
+}): boolean => {
+  const raw = input.metricsEnabledFlag?.trim().toLowerCase() ?? "";
+  if (raw === "true" || raw === "1") {
+    return true;
+  }
+  if (raw === "false" || raw === "0") {
+    return false;
+  }
+  return input.mode === "live";
+};
+
 export interface RuntimeConfigService {
   readonly mode: RuntimeMode;
   readonly model: string;
   readonly aiGatewayApiKey: string | undefined;
+  readonly metricsEnabled: boolean;
 }
 
 export class RuntimeConfig extends Context.Service<RuntimeConfig, RuntimeConfigService>()(
@@ -45,6 +60,7 @@ export class RuntimeConfig extends Context.Service<RuntimeConfig, RuntimeConfigS
 ) {
   static readonly fromEnv = (env: {
     readonly RECOURT_MOCK?: string | undefined;
+    readonly RECOURT_METRICS_ENABLED?: string | undefined;
     readonly APP_ENV?: string | undefined;
     readonly AI_GATEWAY_API_KEY?: string | undefined;
   }) => {
@@ -57,11 +73,16 @@ export class RuntimeConfig extends Context.Service<RuntimeConfig, RuntimeConfigS
       appEnv: env.APP_ENV,
       isViteDev,
     });
+    const metricsEnabled = resolveMetricsEnabled({
+      metricsEnabledFlag: env.RECOURT_METRICS_ENABLED,
+      mode,
+    });
 
     return Layer.succeed(RuntimeConfig, {
       mode,
       model: AI_MODEL_ID,
       aiGatewayApiKey: env.AI_GATEWAY_API_KEY,
+      metricsEnabled,
     });
   };
 }

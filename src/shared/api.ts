@@ -3,6 +3,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/ht
 import { CaseDetail, CaseSummary, TopicSummary } from "./domain/case";
 import { JudgeDetail, JudgeSummary } from "./domain/judge";
 import { LawLookupResponse } from "./domain/law";
+import { RecordMetricPayload, RecordMetricResponse } from "./domain/metrics";
 import { CreateOpinionPayload, CreateOpinionResponse, OpinionPlotSummary } from "./domain/opinion";
 import {
   ConflictError,
@@ -87,6 +88,14 @@ export const LawsGroup = HttpApiGroup.make("laws").add(
   }),
 );
 
+export const MetricsGroup = HttpApiGroup.make("metrics").add(
+  HttpApiEndpoint.post("record", "/metrics", {
+    payload: RecordMetricPayload,
+    success: RecordMetricResponse.pipe(HttpApiSchema.status(202)),
+    error: [ValidationError, RateLimitError, StorageError],
+  }),
+);
+
 export const AppApi = HttpApi.make("recourt")
-  .add(HealthGroup, JudgesGroup, CasesGroup, OpinionsGroup, LawsGroup)
+  .add(HealthGroup, JudgesGroup, CasesGroup, OpinionsGroup, LawsGroup, MetricsGroup)
   .prefix("/api");

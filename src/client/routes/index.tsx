@@ -1,12 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Scale } from "lucide-react";
+import { useEffect } from "react";
 import JudgeExplorer from "@/client/features/entry/JudgeExplorer";
+import { trackLandingOnce } from "@/client/lib/metrics";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
 function HomePage() {
+  useEffect(() => {
+    trackLandingOnce({});
+  }, []);
+
   return (
     <main>
       {/* ヒーロー */}

@@ -6,10 +6,12 @@ import { CasesGroupLive } from "@/server/handlers/cases";
 import { HealthGroupLive } from "@/server/handlers/health";
 import { JudgesGroupLive } from "@/server/handlers/judges";
 import { LawsGroupLive } from "@/server/handlers/laws";
+import { MetricsGroupLive } from "@/server/handlers/metrics";
 import { OpinionsGroupLive } from "@/server/handlers/opinions";
 import { CaseRepository } from "@/server/repositories/case-repo";
 import { JudgeRepository } from "@/server/repositories/judge-repo";
 import { LawCacheRepository } from "@/server/repositories/law-cache-repo";
+import { MetricsRepository } from "@/server/repositories/metrics-repo";
 import { OpinionRepository } from "@/server/repositories/opinion-repo";
 import { AiService } from "@/server/services/ai";
 import { EGovLawService } from "@/server/services/egov-law";
@@ -20,6 +22,7 @@ export const RepositoriesLive = Layer.mergeAll(
   CaseRepository.layer,
   OpinionRepository.layer,
   LawCacheRepository.layer,
+  MetricsRepository.layer,
 );
 
 export const makeAiAndLawLayer = (mode: RuntimeMode) => {
@@ -37,6 +40,7 @@ export const HandlersLive = Layer.mergeAll(
   CasesGroupLive,
   OpinionsGroupLive,
   LawsGroupLive,
+  MetricsGroupLive,
 );
 
 export const AppApiLive = HttpApiBuilder.layer(AppApi).pipe(

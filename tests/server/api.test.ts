@@ -12,6 +12,7 @@ const TestConfigLive = Layer.succeed(RuntimeConfig, {
   mode: "mock",
   model: AI_MODEL_ID,
   aiGatewayApiKey: undefined,
+  metricsEnabled: false,
 });
 
 const TestReposLive = RepositoriesLive.pipe(Layer.provide(TestSqlLive));

@@ -27,6 +27,11 @@
       "namespace_id": "26122001",
       "simple": { "limit": 30, "period": 60 },
     },
+    {
+      "name": "METRICS_LIMIT",
+      "namespace_id": "26122002",
+      "simple": { "limit": 120, "period": 60 },
+    },
   ],
   "observability": {
     "enabled": true,

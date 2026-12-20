@@ -75,6 +75,7 @@ describe("SSE reading explain & chat (Step 01 & Step 04 re-discussion loop)", ()
       mode: "mock",
       model: AI_MODEL_ID,
       aiGatewayApiKey: undefined,
+      metricsEnabled: false,
     });
     const reposLayer = RepositoriesLive.pipe(Layer.provide(TestSqlLive));
     const aiLawLayer = makeAiAndLawLayer("mock").pipe(
