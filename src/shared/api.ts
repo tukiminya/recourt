@@ -8,6 +8,7 @@ import {
   ConflictError,
   ExternalApiError,
   NotFoundError,
+  RateLimitError,
   StorageError,
   ValidationError,
 } from "./errors";
@@ -71,7 +72,7 @@ export const OpinionsGroup = HttpApiGroup.make("opinions").add(
   HttpApiEndpoint.post("submit", "/opinions", {
     payload: CreateOpinionPayload,
     success: CreateOpinionResponse.pipe(HttpApiSchema.status(201)),
-    error: [ValidationError, NotFoundError, ConflictError, StorageError],
+    error: [ValidationError, NotFoundError, ConflictError, RateLimitError, StorageError],
   }),
 );
 

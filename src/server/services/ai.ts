@@ -369,7 +369,15 @@ export class AiService extends Context.Service<AiService, AiServiceContract>()(
         onEvent({ type: "done", mode: "mock" });
       }),
 
-    computeOpinionPlot: (input) => Effect.sync(() => computeDeterministicPlot(input)),
+    computeOpinionPlot: (input) =>
+      Effect.logInfo("opinion_plot.computed").pipe(
+        Effect.annotateLogs({
+          plotEngine: "deterministic",
+          reason: "mock_mode",
+          runtimeMode: "mock",
+        }),
+        Effect.as(computeDeterministicPlot(input)),
+      ),
   });
 
   static readonly liveLayer = Layer.effect(
@@ -504,8 +512,19 @@ export class AiService extends Context.Service<AiService, AiServiceContract>()(
             }),
         });
 
-      const computeOpinionPlot: AiServiceContract["computeOpinionPlot"] = (input) =>
-        Effect.tryPromise({
+      const computeOpinionPlot: AiServiceContract["computeOpinionPlot"] = (input) => {
+        if (!config.aiGatewayApiKey?.trim()) {
+          return Effect.logInfo("opinion_plot.computed").pipe(
+            Effect.annotateLogs({
+              plotEngine: "deterministic",
+              reason: "ai_gateway_key_unset",
+              runtimeMode: config.mode,
+            }),
+            Effect.as(computeDeterministicPlot(input)),
+          );
+        }
+
+        return Effect.tryPromise({
           try: async () => {
             const model = getModel();
             const reasonLabels = input.reasons.map((id) => REASON_LABEL_MAP[id]).join("、");
@@ -536,7 +555,28 @@ export class AiService extends Context.Service<AiService, AiServiceContract>()(
             };
           },
           catch: () => "fallback" as const,
-        }).pipe(Effect.catch(() => Effect.sync(() => computeDeterministicPlot(input))));
+        }).pipe(
+          Effect.tap(() =>
+            Effect.logInfo("opinion_plot.computed").pipe(
+              Effect.annotateLogs({
+                plotEngine: "ai_gateway",
+                runtimeMode: config.mode,
+                model: config.model || AI_MODEL_ID,
+              }),
+            ),
+          ),
+          Effect.catch(() =>
+            Effect.logInfo("opinion_plot.computed").pipe(
+              Effect.annotateLogs({
+                plotEngine: "deterministic",
+                reason: "ai_gateway_fallback",
+                runtimeMode: config.mode,
+              }),
+              Effect.as(computeDeterministicPlot(input)),
+            ),
+          ),
+        );
+      };
 
       return AiService.of({ streamReading, computeOpinionPlot });
     }),

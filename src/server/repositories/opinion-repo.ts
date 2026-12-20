@@ -10,6 +10,8 @@ import {
 } from "@/shared/domain/opinion";
 import { ConflictError, StorageError } from "@/shared/errors";
 
+export const PLOT_POINTS_LIMIT = 200;
+
 const OpinionRow = Schema.Struct({
   request_id: Schema.String,
   case_id: Schema.String,
@@ -21,6 +23,25 @@ const OpinionRow = Schema.Struct({
   plot_y: Schema.Number,
   cluster_label: Schema.String,
   created_at: Schema.String,
+});
+
+const InsertedRequestIdRow = Schema.Struct({
+  request_id: Schema.String,
+});
+
+const OpinionCountsRow = Schema.Struct({
+  total: Schema.Number,
+  rights_count: Schema.Number,
+  reasoning_count: Schema.Number,
+  institutions_count: Schema.Number,
+  impact_count: Schema.Number,
+  undecided_count: Schema.Number,
+});
+
+const PlotFilter = Schema.Struct({
+  caseId: Schema.String,
+  judgeId: Schema.NullOr(Schema.String),
+  edition: Schema.NullOr(Schema.String),
 });
 
 const PLOT_AXIS_X = {
@@ -63,26 +84,26 @@ const toOpinionPoint = (row: typeof OpinionRow.Type): OpinionPoint => ({
   createdAt: row.created_at,
 });
 
-const summarizeRows = (rows: ReadonlyArray<typeof OpinionRow.Type>): OpinionPlotSummary => {
-  const points = rows.map(toOpinionPoint);
-  const counts = new Map<ReasonId, number>();
-  for (const option of REASON_OPTIONS) {
-    counts.set(option.id, 0);
-  }
-  for (const point of points) {
-    for (const reasonId of point.reasons) {
-      counts.set(reasonId, (counts.get(reasonId) ?? 0) + 1);
-    }
-  }
+const buildSummary = (
+  counts: typeof OpinionCountsRow.Type,
+  rows: ReadonlyArray<typeof OpinionRow.Type>,
+): OpinionPlotSummary => {
+  const countMap: Record<ReasonId, number> = {
+    rights: counts.rights_count,
+    reasoning: counts.reasoning_count,
+    institutions: counts.institutions_count,
+    impact: counts.impact_count,
+    undecided: counts.undecided_count,
+  };
   return {
-    total: points.length,
+    total: counts.total,
     axisX: PLOT_AXIS_X,
     axisY: PLOT_AXIS_Y,
     reasonCounts: REASON_OPTIONS.map((option) => ({
       id: option.id,
-      count: counts.get(option.id) ?? 0,
+      count: countMap[option.id],
     })),
-    points,
+    points: rows.map(toOpinionPoint),
   };
 };
 
@@ -128,50 +149,110 @@ export class OpinionRepository extends Context.Service<
         `,
       });
 
-      const findByCaseAll = SqlSchema.findAll({
-        Request: Schema.String,
+      const aggregateCounts = SqlSchema.findOneOption({
+        Request: PlotFilter,
+        Result: OpinionCountsRow,
+        execute: ({ caseId, judgeId, edition }) => sql`
+          SELECT
+            COUNT(*) AS total,
+            COUNT(*) FILTER (
+              WHERE EXISTS (SELECT 1 FROM json_each(reason_ids) WHERE value = 'rights')
+            ) AS rights_count,
+            COUNT(*) FILTER (
+              WHERE EXISTS (SELECT 1 FROM json_each(reason_ids) WHERE value = 'reasoning')
+            ) AS reasoning_count,
+            COUNT(*) FILTER (
+              WHERE EXISTS (SELECT 1 FROM json_each(reason_ids) WHERE value = 'institutions')
+            ) AS institutions_count,
+            COUNT(*) FILTER (
+              WHERE EXISTS (SELECT 1 FROM json_each(reason_ids) WHERE value = 'impact')
+            ) AS impact_count,
+            COUNT(*) FILTER (
+              WHERE EXISTS (SELECT 1 FROM json_each(reason_ids) WHERE value = 'undecided')
+            ) AS undecided_count
+          FROM opinion_submissions
+          WHERE case_id = ${caseId}
+            AND (${judgeId} IS NULL OR judge_id = ${judgeId})
+            AND (${edition} IS NULL OR edition = ${edition})
+        `,
+      });
+
+      const findSamplePoints = SqlSchema.findAll({
+        Request: PlotFilter,
         Result: OpinionRow,
-        execute: (caseId) => sql`
+        execute: ({ caseId, judgeId, edition }) => sql`
           SELECT
             request_id, case_id, judge_id, edition, reason_ids, memo,
             plot_x, plot_y, cluster_label, created_at
           FROM opinion_submissions
           WHERE case_id = ${caseId}
-          ORDER BY created_at DESC
-          LIMIT 200
+            AND (${judgeId} IS NULL OR judge_id = ${judgeId})
+            AND (${edition} IS NULL OR edition = ${edition})
+          ORDER BY created_at DESC, request_id DESC
+          LIMIT ${PLOT_POINTS_LIMIT}
         `,
       });
 
-      const findByCaseAndJudge = SqlSchema.findAll({
-        Request: Schema.Struct({ caseId: Schema.String, judgeId: Schema.String }),
-        Result: OpinionRow,
-        execute: ({ caseId, judgeId }) => sql`
-          SELECT
+      const insertIgnore = SqlSchema.findOneOption({
+        Request: Schema.Struct({
+          requestId: Schema.String,
+          caseId: Schema.String,
+          judgeId: Schema.NullOr(Schema.String),
+          edition: Schema.String,
+          reasonJson: Schema.String,
+          memo: Schema.NullOr(Schema.String),
+          plotX: Schema.Number,
+          plotY: Schema.Number,
+          clusterLabel: Schema.String,
+          createdAt: Schema.String,
+        }),
+        Result: InsertedRequestIdRow,
+        execute: (row) => sql`
+          INSERT INTO opinion_submissions (
             request_id, case_id, judge_id, edition, reason_ids, memo,
             plot_x, plot_y, cluster_label, created_at
-          FROM opinion_submissions
-          WHERE case_id = ${caseId} AND judge_id = ${judgeId}
-          ORDER BY created_at DESC
-          LIMIT 200
+          ) VALUES (
+            ${row.requestId},
+            ${row.caseId},
+            ${row.judgeId},
+            ${row.edition},
+            ${row.reasonJson},
+            ${row.memo},
+            ${row.plotX},
+            ${row.plotY},
+            ${row.clusterLabel},
+            ${row.createdAt}
+          )
+          ON CONFLICT (request_id) DO NOTHING
+          RETURNING request_id
         `,
       });
 
       const getPlot: OpinionRepositoryService["getPlot"] = Effect.fn("OpinionRepository.getPlot")(
         function* (filter) {
-          const rows =
-            filter.judgeId && filter.judgeId.length > 0
-              ? yield* findByCaseAndJudge({
-                  caseId: filter.caseId,
-                  judgeId: filter.judgeId,
-                }).pipe(Effect.mapError(mapStorageError))
-              : yield* findByCaseAll(filter.caseId).pipe(Effect.mapError(mapStorageError));
+          const normalizedFilter: typeof PlotFilter.Type = {
+            caseId: filter.caseId,
+            judgeId: filter.judgeId && filter.judgeId.length > 0 ? filter.judgeId : null,
+            edition: filter.edition && filter.edition.length > 0 ? filter.edition : null,
+          };
 
-          const filtered =
-            filter.edition && filter.edition.length > 0
-              ? rows.filter((row) => row.edition === filter.edition)
-              : rows;
+          const [countsOption, sampleRows] = yield* Effect.all([
+            aggregateCounts(normalizedFilter).pipe(Effect.mapError(mapStorageError)),
+            findSamplePoints(normalizedFilter).pipe(Effect.mapError(mapStorageError)),
+          ]);
 
-          return summarizeRows(filtered);
+          const counts: typeof OpinionCountsRow.Type = Option.isSome(countsOption)
+            ? countsOption.value
+            : {
+                total: 0,
+                rights_count: 0,
+                reasoning_count: 0,
+                institutions_count: 0,
+                impact_count: 0,
+                undecided_count: 0,
+              };
+
+          return buildSummary(counts, sampleRows);
         },
       );
 
@@ -179,11 +260,33 @@ export class OpinionRepository extends Context.Service<
         function* (input, coordinates) {
           const normalizedMemo =
             input.memo && input.memo.trim().length > 0 ? input.memo.trim() : null;
-          const existing = yield* findByRequestId(input.requestId).pipe(
-            Effect.mapError(mapStorageError),
-          );
+          const createdAt = new Date().toISOString();
+          const reasonJson = JSON.stringify(input.reasons);
 
-          if (Option.isSome(existing)) {
+          const inserted = yield* insertIgnore({
+            requestId: input.requestId,
+            caseId: input.caseId,
+            judgeId: input.judgeId,
+            edition: input.edition,
+            reasonJson,
+            memo: normalizedMemo,
+            plotX: coordinates.plotX,
+            plotY: coordinates.plotY,
+            clusterLabel: coordinates.clusterLabel,
+            createdAt,
+          }).pipe(Effect.mapError(mapStorageError));
+
+          if (Option.isNone(inserted)) {
+            const existing = yield* findByRequestId(input.requestId).pipe(
+              Effect.mapError(mapStorageError),
+            );
+
+            if (Option.isNone(existing)) {
+              return yield* new ConflictError({
+                message: "同じ送信IDで競合が発生しました。ページを再読み込みしてお試しください。",
+              });
+            }
+
             const current = existing.value;
             const currentReasons = parseReasonIds(current.reason_ids);
             const matches =
@@ -211,27 +314,6 @@ export class OpinionRepository extends Context.Service<
               summary,
             };
           }
-
-          const createdAt = new Date().toISOString();
-          const reasonJson = JSON.stringify(input.reasons);
-
-          yield* sql`
-            INSERT INTO opinion_submissions (
-              request_id, case_id, judge_id, edition, reason_ids, memo,
-              plot_x, plot_y, cluster_label, created_at
-            ) VALUES (
-              ${input.requestId},
-              ${input.caseId},
-              ${input.judgeId},
-              ${input.edition},
-              ${reasonJson},
-              ${normalizedMemo},
-              ${coordinates.plotX},
-              ${coordinates.plotY},
-              ${coordinates.clusterLabel},
-              ${createdAt}
-            )
-          `.pipe(Effect.mapError(mapStorageError));
 
           const point: OpinionPoint = {
             requestId: input.requestId,

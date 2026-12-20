@@ -21,6 +21,13 @@
       "migrations_dir": "migrations",
     },
   ],
+  "ratelimits": [
+    {
+      "name": "OPINION_LIMIT",
+      "namespace_id": "26122001",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "observability": {
     "enabled": true,
   },

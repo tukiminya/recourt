@@ -4,6 +4,7 @@ import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
 import { HandlersLive, makeAiAndLawLayer, RepositoriesLive } from "@/server/app";
 import { AI_MODEL_ID, RuntimeConfig } from "@/server/config/runtime-mode";
+import { RateLimiter } from "@/server/services/rate-limit";
 import { AppApi } from "@/shared/api";
 import { TestSqlLive } from "../helpers/db";
 
@@ -19,7 +20,9 @@ const TestAiAndLawLive = makeAiAndLawLayer("mock").pipe(
 );
 
 const TestApiLayer = HandlersLive.pipe(
-  Layer.provide(Layer.mergeAll(TestConfigLive, TestReposLive, TestAiAndLawLive)),
+  Layer.provide(
+    Layer.mergeAll(TestConfigLive, TestReposLive, TestAiAndLawLive, RateLimiter.makeMemoryLayer()),
+  ),
   Layer.provideMerge(HttpServer.layerServices),
 );
 

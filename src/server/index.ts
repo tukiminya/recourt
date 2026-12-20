@@ -6,10 +6,15 @@ import { AppApiLive, makeAiAndLawLayer, RepositoriesLive } from "@/server/app";
 import { RuntimeConfig } from "@/server/config/runtime-mode";
 import { handleReadingSse, matchReadingSseRoute } from "@/server/handlers/reading-sse";
 
+import { type CloudflareRateLimitBinding, RateLimiter } from "@/server/services/rate-limit";
+
 type WorkerEnv = Cloudflare.Env & {
   readonly AI_GATEWAY_API_KEY?: string;
   readonly RECOURT_MOCK?: string;
   readonly APP_ENV?: string;
+  readonly OPINION_LIMIT?: CloudflareRateLimitBinding;
+  readonly OPINION_RATE_LIMIT_MAX?: string;
+  readonly OPINION_RATE_LIMIT_WINDOW_SEC?: string;
 };
 
 const SyncSchedulerLive = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));
@@ -28,7 +33,13 @@ const buildRuntime = (workerEnv: WorkerEnv) => {
   const aiAndLawLayer = makeAiAndLawLayer(resolvedMode).pipe(
     Layer.provide(Layer.mergeAll(configLayer, reposLayer)),
   );
-  const fullServicesLayer = Layer.mergeAll(configLayer, reposLayer, aiAndLawLayer);
+  const rateLimiterLayer = RateLimiter.fromEnv(workerEnv);
+  const fullServicesLayer = Layer.mergeAll(
+    configLayer,
+    reposLayer,
+    aiAndLawLayer,
+    rateLimiterLayer,
+  );
 
   const webAppLayer = AppApiLive.pipe(
     Layer.provide(fullServicesLayer),

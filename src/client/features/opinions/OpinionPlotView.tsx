@@ -117,7 +117,9 @@ export default function OpinionPlotView({
             <div className="mb-2 flex items-center justify-between text-[11px] text-[#5c6a88]">
               <span className="inline-flex items-center gap-1 font-medium text-[#24345c]">
                 <Compass className="h-3.5 w-3.5 text-recourt-brandblue" aria-hidden="true" />
-                意見の広がりマップ（{summary.total}件）
+                {summary.total > points.length
+                  ? `意見の広がりマップ（全${summary.total}件集計 · 最新${points.length}件表示）`
+                  : `意見の広がりマップ（${summary.total}件）`}
               </span>
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1">

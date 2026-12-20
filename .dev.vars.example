@@ -3,3 +3,7 @@ AI_GATEWAY_API_KEY=
 
 # Optional: override mock behavior ("true" to force mock, "false" to force live even in dev)
 RECOURT_MOCK=
+
+# Optional: in-memory fallback rate limit tuning for local dev without Cloudflare bindings
+# OPINION_RATE_LIMIT_MAX=30
+# OPINION_RATE_LIMIT_WINDOW_SEC=60

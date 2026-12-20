@@ -26,6 +26,15 @@ export class ConflictError extends Schema.TaggedError<ConflictError>()(
   { httpApiStatus: 409 },
 ) {}
 
+export class RateLimitError extends Schema.TaggedError<RateLimitError>()(
+  "RateLimitError",
+  {
+    message: Schema.String,
+    retryAfterSeconds: Schema.Number,
+  },
+  { httpApiStatus: 429 },
+) {}
+
 export class StorageError extends Schema.TaggedError<StorageError>()(
   "StorageError",
   {
