@@ -1,18 +1,24 @@
-node_modules
-.DS_Store
-dist
-dist-ssr
-*.local
-count.txt
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+
+# Cloudflare / Wrangler
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Environment variables
 .env
-.nitro
-.tanstack
-.wrangler
-.output
-.vinxi
-.turbo
-todos.json
+.env.local
+.env.*.local
 
-dev.turso.db*
+# mise
+mise.local.toml
+mise.*.local.toml
 
-apps/crawler/storage
+# OS / Editor
+.DS_Store
+*.log

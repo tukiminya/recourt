@@ -1,142 +1,35 @@
-# Agent Guide: supreme-court-precedent-viewer
+# AGENTS.md
 
-## エージェント言語規則
-- このリポジトリ内のエージェントは、ユーザーからのあらゆるリクエストに対して日本語で返答してください。
-- ソースコードやドキュメント内のコメント（コメントアウト）も日本語で記述してください。
-- ただし、AGENTS.mdは英語で記述してください。
+本ファイルは、`recourt` リポジトリ（`feat/effect`）で作業するすべてのコーディングエージェント向けの行動規範・スコープ境界・開発ルールです。
 
+## 方針正本（Single Source of Truth）
 
-This repository is a pnpm + Turborepo monorepo with TypeScript packages and apps.
-Primary apps live under `apps/`, shared packages under `packages/`.
+- Miloa: [再考裁｜1/31までのスコープ確定と「やらないこと」（方針正本）](https://miloa.io/w/01kqcj19q83mdb6per8jx8p000/entries/01ma9jp81dxsj5sh9a1m1b4k9f)（ID: `01ma9jp81dxsj5sh9a1m1b4k9f`）
 
-No Cursor rules or Copilot instructions were found in this repo.
+## プロジェクト前提（2026-12-20〜2027-01-31）
 
-## Quick Map
-- apps/frontend: TanStack Start + Vite + React app
-- apps/crawler: Crawlee-based scraper and ingestion of cases
-- apps/ingest: Batch pipeline for processing pending jobs
-- packages/core: Shared utilities (eg. R2, Gemini)
-- packages/database: LibSQL/Turso + Drizzle schema and helpers
+- ベースブランチは **`feat/effect`**（単一 Cloudflare Worker + Static Assets + D1）。旧 `feat/v1`（`recourt-api` 分離構成）は置き換え対象のため編集しないこと。
+- 本番 URL は当面 **`https://recourt-v1.tuki.dev`** を継続利用する。`https://recourt.tuki.dev` への切り替えは安定後・1/31 報告会後の別タスク。
+- 2027-01-31（京都未踏 成果報告会）までは実質 1 名完結のスコープで進める。
+- 迷ったときの判断基準：**「それは 1/31 の『動く本番デモ』か『実測データ』に直接必要か？」** No であれば 2 月以降へ逃がす。
 
-## Setup
-- Install dependencies: `pnpm install`
-- Node package manager: `pnpm@10.28.1`
+## 禁止事項（エージェントが勝手にやらないこと）
 
-## Monorepo Commands (Turbo)
-- Dev (all apps): `pnpm dev`
-- Build (all apps/packages): `pnpm build`
-- Lint (all apps/packages): `pnpm lint`
-- Test (all apps/packages): `pnpm test`
-- Typecheck (all apps/packages): `pnpm typecheck`
+- **VRChat 構想の実装・設計**: Web 本番稼働と検証に集中するため、VRChat 連携・空間制作は一切追加しない。
+- **教育・高校「公共の授業」向け機能の追加・調整**: 授業導入・教育向け調整は行わない。
+- **4 件目以降の判例・裁判官データの追加、および判例要約の生成**: 公開データは現行 3 名・3 件（`migrations/0002_seed_initial_data.sql`）で完全凍結する。法学非専攻や LLM による判例要約・出典の生成は行わない。
+- **旧機能（`TopicCaseExplorer` / `CaseGuidePanel` / `CaseChatPanel`）の改修・機能追加**: 本番導線から非表示化するのみとし、リファクタや UI 作り込みを行わない。
+- **AI Gateway 基盤・`computeOpinionPlot` のコード削除・依存除去の禁止**: `@ai-sdk/gateway` および `src/server/services/ai.ts` の `liveLayer`・`computeOpinionPlot` は意図的に保持している。12/27 の本番疎通は `AI_GATEWAY_API_KEY` 未設定のまま決定論座標で動かし、有効化は本番安定後の別タスクで実施する。
+- **恒久的な非対象（プロダクト原則）**: 裁判官のスコア化・ランキング化、判断の AI 代行、SNS 的なコメント欄を実装しない。
+- **匿名性・IP 非記録の原則**: IP アドレス、Cookie、User-Agent 全文、ブラウザフィンガープリント、個人識別子、自由記述のリファラ URL 全文を D1 に保存しない。
+- **ディープリンク URL の維持**: 個別判例（`/cases/$caseId`）および裁判官（`/judges/$judgeId`）へのディープリンク URL を壊す変更をしない。
+- **版固定資料（`edition`）の不変性**: 版固定された旧版資料（`edition`）を上書きしない。
+- **本番操作の承認必須**: 人間の明示的な承認なしに、本番デプロイ（`wrangler deploy`）、リモート D1 マイグレーション（`pnpm db:migrate:remote`）、`main` 昇格・DNS 変更・旧 Worker 削除を行わない。
 
-## Package-Scoped Commands
-Use pnpm filters to target a single package or app.
+## 作業規約・開発ルール
 
-- Frontend dev: `pnpm --filter @recourt/frontend dev`
-- Frontend build: `pnpm --filter @recourt/frontend build`
-- Frontend lint: `pnpm --filter @recourt/frontend lint`
-- Frontend test: `pnpm --filter @recourt/frontend test`
-- Frontend typecheck: `pnpm --filter @recourt/frontend typecheck`
-
-- Crawler run: `pnpm --filter @recourt/crawler crawl`
-- Crawler typecheck: `pnpm --filter @recourt/crawler typecheck`
-- Ingest run: `pnpm --filter @recourt/ingest process`
-- Ingest typecheck: `pnpm --filter @recourt/ingest typecheck`
-
-- Database dev (Turso local): `pnpm --filter @recourt/database dev`
-- Database generate (Drizzle): `pnpm --filter @recourt/database generate`
-- Database migrate (Drizzle): `pnpm --filter @recourt/database migrate`
-
-## Linting and Formatting
-Linting is powered by Biome and invoked in most packages via:
-- `pnpm -w exec biome check .`
-
-Notes:
-- `apps/frontend`, `packages/core`, `packages/database`, `apps/ingest` use Biome.
-- `apps/crawler` currently echoes "no lint yet".
-- Biome formats and organizes imports using repo settings (2 spaces, 100 cols).
-
-## Tests
-Only the frontend defines a test runner (Vitest).
-
-- All tests (frontend): `pnpm --filter @recourt/frontend test`
-- Single test file: `pnpm --filter @recourt/frontend test -- src/path/to/file.test.tsx`
-- Single test by name: `pnpm --filter @recourt/frontend test -- -t "case list renders"`
-
-Other packages currently echo "no test yet".
-
-## Typechecking
-All packages use TypeScript `strict` with `noEmit`.
-
-- Full repo: `pnpm typecheck`
-- Per package: `pnpm --filter <name> typecheck`
-
-## Code Style and Conventions
-Follow existing patterns in the surrounding files and package.
-
-### Language and Modules
-- TypeScript everywhere; ESM modules (`"type": "module"`).
-- Use async/await for async flows.
-- Prefer explicit interfaces/types for exported APIs and configs.
-
-### Formatting (Biome)
-- Indentation: 2 spaces.
-- Line width: 100 columns.
-- Semicolons required.
-- Double quotes for strings.
-- Trailing commas in multi-line literals.
-- Let Biome organize imports on save or via `biome check`.
-
-### Imports
-- Group by kind: third-party, workspace packages, relative paths.
-- Separate groups with a blank line (Biome enforces this).
-- In packages (`packages/*`, `apps/crawler`, `apps/ingest`), use `.js` in
-  relative imports (ex: `"./config.js"`).
-- In frontend UI code, follow the local pattern (often no extension), but keep
-  `.js` when importing server modules (ex: `"./db.server.js"`).
-
-### Naming
-- camelCase for variables and functions.
-- PascalCase for React components, classes, and types.
-- File-based routes in `apps/frontend/src/routes` follow TanStack conventions,
-  including `$param` segments; keep this intact.
-- Use descriptive names for domain objects (case, judge, law, outcome).
-
-### Types and Validation
-- Use Zod for input validation in server functions.
-- Keep Zod schemas close to the functions they validate.
-- Return `null` when a lookup is expected to be optional; document with types.
-
-### Error Handling
-- Throw `Error` with context when a request fails (include status/details).
-- Catch at the top-level entrypoints and set `process.exitCode = 1` after
-  logging (see crawler/ingest entrypoints).
-- Avoid swallowing errors silently; return `null` only for expected absence.
-
-### Frontend Patterns
-- TanStack Start server functions live in `apps/frontend/src/server`.
-- Routes are file-based, export `Route` from each route module.
-- Keep React components functional; use props typing inline or with types.
-
-### Database Patterns
-- LibSQL/Turso via Drizzle.
-- Schema lives in `packages/database/src/schema.ts`.
-- Access database through helpers (ex: `getDatabase`, `createDatabase`).
-
-## When Adding New Code
-- Prefer existing utilities in `packages/core` and `packages/database`.
-- Keep side effects in entrypoints; keep helpers pure where possible.
-- Add minimal logging; ensure failures are actionable.
-- Update docs/README if a new env var or command is required.
-
-## Database Schema Changes
-- When editing the schema under `packages/database/`, run `pnpm --filter @recourt/database generate` and `pnpm --filter @recourt/database migrate`.
-- Do not edit anything under `packages/database/migrations/` manually.
-
-## Paths Worth Knowing
-- `apps/frontend/src/routes`: UI pages
-- `apps/frontend/src/server`: server functions
-- `apps/crawler/src`: crawler pipeline
-- `apps/ingest/src`: ingest pipeline
-- `packages/core/src`: shared utilities
-- `packages/database/src`: db helpers + schema
+- **ランタイム**: Node 26 / pnpm 12（`mise.toml` 管理）。
+- **最小差分**: 変更は最小差分にとどめ、タスクで指示された対象ファイル外へ勝手に広げない。
+- **検証必須**: 変更後は `package.json` の既存 scripts（`pnpm fmt:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`）を実行し、結果を報告する。
+- **マイグレーション番号**: `migrations/` に新規 SQL を追加する際は、既存番号（`0001`, `0002`, ...）と衝突させない。
+- **`README.md` の扱い**: `README.md` の大幅書き換えは `[1/18〜1/24]` の OSS 基盤ドキュメント整備タスクまで行わない。

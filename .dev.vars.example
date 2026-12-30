@@ -1,0 +1,14 @@
+# Vercel AI Gateway API Key (required when RECOURT_MOCK=false or in production)
+AI_GATEWAY_API_KEY=
+
+# Optional: override mock behavior ("true" to force mock, "false" to force live even in dev)
+RECOURT_MOCK=
+
+# Optional: in-memory fallback rate limit tuning for local dev without Cloudflare bindings
+# OPINION_RATE_LIMIT_MAX=30
+# OPINION_RATE_LIMIT_WINDOW_SEC=60
+# METRICS_RATE_LIMIT_MAX=120
+# METRICS_RATE_LIMIT_WINDOW_SEC=60
+
+# Optional: override funnel metrics collection ("true" / "false"; defaults to live mode only)
+# RECOURT_METRICS_ENABLED=false
