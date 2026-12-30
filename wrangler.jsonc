@@ -16,8 +16,7 @@
     {
       "binding": "DB",
       "database_name": "recourt-db",
-      // IaC is managed in a separate repository; replace or override on deploy.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "47a9b701-cbe9-40fe-9c69-ad947faeb138",
       "migrations_dir": "migrations",
     },
   ],
@@ -36,4 +35,10 @@
   "observability": {
     "enabled": true,
   },
+  "routes": [
+    {
+      "custom_domain": true,
+      "pattern": "recourt-v1.tuki.dev",
+    },
+  ],
 }

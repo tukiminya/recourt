@@ -83,7 +83,7 @@ export class JudgeRepository extends Context.Service<JudgeRepository, JudgeRepos
             j.court_name,
             j.bio,
             COUNT(jco.case_id) AS case_count,
-            SUM(CASE WHEN jco.opinion_kind != 'majority' THEN 1 ELSE 0 END) AS individual_opinion_count
+            COALESCE(SUM(CASE WHEN jco.opinion_kind != 'majority' THEN 1 ELSE 0 END), 0) AS individual_opinion_count
           FROM judges j
           LEFT JOIN judge_case_opinions jco ON jco.judge_id = j.id
           LEFT JOIN cases c ON c.id = jco.case_id AND c.status = 'ready'
